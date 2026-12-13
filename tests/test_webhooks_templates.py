@@ -29,7 +29,9 @@ def _mock_public_dns(monkeypatch: pytest.MonkeyPatch, hostname: str) -> None:
 def test_webhook_create_list_and_delete(
     client: TestClient,
     organizer_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    _mock_public_dns(monkeypatch, "hooks.example.com")
     created = client.post(
         "/api/v1/webhooks",
         headers=organizer_headers,

@@ -169,7 +169,7 @@
     stopTimerLoop();
     hideAllCards();
     isTimedOut = true;
-    qrContainer.innerHTML = "";
+    qrContainer.replaceChildren();
     passcodeDisplayEl.textContent = "------";
     timeoutCard.style.display = "flex";
   }
@@ -191,7 +191,7 @@
   });
 
   function renderQrCode(claimUrl) {
-    qrContainer.innerHTML = "";
+    qrContainer.replaceChildren();
     if (typeof QRCode === "undefined") {
       qrContainer.textContent = claimUrl;
       return;
@@ -308,7 +308,7 @@
     setAuthToken("");
     currentUser = null;
     isTimedOut = false;
-    qrContainer.innerHTML = "";
+    qrContainer.replaceChildren();
     passcodeDisplayEl.textContent = "------";
     showLogin();
   }

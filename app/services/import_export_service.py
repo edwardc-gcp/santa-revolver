@@ -132,5 +132,18 @@ def export_claims(
 
 
 def resolve_export_path(filename: str) -> str:
+    if (
+        not filename
+        or "/" in filename
+        or "\\" in filename
+        or ".." in filename
+        or "\x00" in filename
+    ):
+        raise BadRequestError("Invalid export filename.")
+
     settings = get_settings()
-    return os.path.join(settings.export_dir, filename)
+    export_root = Path(settings.export_dir).resolve()
+    target = (export_root / filename).resolve()
+    if not target.is_relative_to(export_root) or target == export_root:
+        raise BadRequestError("Export path outside permitted export directory.")
+    return str(target)

@@ -4,15 +4,16 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import math
+import secrets
 import sqlite3
 import time
 
 from app.core.config import get_settings
+from app.db.database import atomic_transaction
 from app.repositories import admin_repo
 from app.schemas.claim import ScreenTokenResponse
 
-DEFAULT_TOTP_SECRET = "santa-revolver-default-totp-seed-2026"
-TOTP_SECRET_KEY = "totp_secret"
+TOTP_SECRET_KEY = "totp_base_secret"
 
 
 def get_base_totp_secret(conn: sqlite3.Connection | None = None) -> str:
@@ -20,12 +21,22 @@ def get_base_totp_secret(conn: sqlite3.Connection | None = None) -> str:
     if settings.totp_secret:
         return settings.totp_secret
 
-    if conn is not None:
+    if conn is None:
+        raise RuntimeError(
+            "TOTP_SECRET environment variable or database connection is required."
+        )
+
+    stored = admin_repo.get_internal_secret(conn, TOTP_SECRET_KEY)
+    if stored:
+        return stored
+
+    with atomic_transaction(conn):
         stored = admin_repo.get_internal_secret(conn, TOTP_SECRET_KEY)
         if stored:
             return stored
-
-    return DEFAULT_TOTP_SECRET
+        generated = secrets.token_hex(32)
+        admin_repo.set_internal_secret(conn, TOTP_SECRET_KEY, generated)
+        return generated
 
 
 def get_hourly_window(timestamp_sec: float) -> str:
@@ -72,16 +83,16 @@ def verify_totp(
 
     for step in (current_step, current_step - 1, current_step + 1):
         token, passcode = get_tokens_for_step(base_secret, step, step_seconds)
-        if normalized_token and normalized_token == token.lower():
+        if normalized_token and hmac.compare_digest(normalized_token, token.lower()):
             return True
-        if normalized_passcode and normalized_passcode == passcode:
+        if normalized_passcode and hmac.compare_digest(normalized_passcode, passcode):
             return True
 
     return False
 
 
 def get_current_screen_token(
-    conn: sqlite3.Connection,
+    conn: sqlite3.Connection | None,
     campaign_slug: str,
     admin_email: str,
     step_seconds: int = 30,

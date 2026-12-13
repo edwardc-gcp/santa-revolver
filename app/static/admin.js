@@ -46,7 +46,24 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+      .replace(/'/g, "&#39;")
+      .replace(/`/g, "&#96;");
+  }
+
+  function sanitizeUrl(rawUrl, fallback = "") {
+    const trimmed = String(rawUrl == null ? "" : rawUrl).trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+      return fallback;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.href;
+      }
+    } catch (_) {
+      return fallback;
+    }
+    return fallback;
   }
 
   function extractErrorMessage(data, fallback) {
@@ -156,7 +173,7 @@
 
   async function loadCampaigns() {
     campaigns = await apiRequest("/api/v1/campaigns");
-    campaignSelect.innerHTML = "";
+    campaignSelect.replaceChildren();
     campaigns.forEach((c) => {
       const opt = document.createElement("option");
       opt.value = c.slug;
@@ -246,6 +263,10 @@
               ? "badge-reserved"
               : "badge-active";
           const statusLabel = isClaimed ? "claimed" : v.status;
+          const safeUrl = sanitizeUrl(v.coupon_url, "");
+          const urlCell = safeUrl
+            ? `<a class="url-truncate mono-cell" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(safeUrl)}">${escapeHtml(safeUrl)}</a>`
+            : `<span class="url-truncate mono-cell" title="${escapeHtml(v.coupon_url)}">${escapeHtml(v.coupon_url)}</span>`;
 
           return `
             <tr>
@@ -253,12 +274,8 @@
               <td class="mono-cell"><strong>${escapeHtml(v.code)}</strong></td>
               <td><span class="badge ${badgeClass}">${escapeHtml(statusLabel)}</span></td>
               <td>${v.assigned_to ? escapeHtml(v.assigned_to) : '<span style="color:#94a3b8;">Unassigned</span>'}</td>
-              <td>${formatDate(v.assigned_at)}</td>
-              <td>
-                <a class="url-truncate mono-cell" href="${escapeHtml(v.coupon_url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(v.coupon_url)}">
-                  ${escapeHtml(v.coupon_url)}
-                </a>
-              </td>
+              <td>${escapeHtml(formatDate(v.assigned_at))}</td>
+              <td>${urlCell}</td>
             </tr>
           `;
         })
@@ -284,26 +301,26 @@
       }
 
       tbody.innerHTML = items
-        .map(
-          (c) => `
+        .map((c) => {
+          const safeUrl = sanitizeUrl(c.coupon_url, "");
+          const urlCell = safeUrl
+            ? `<a class="url-truncate mono-cell" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeUrl)}</a>`
+            : `<span class="url-truncate mono-cell">${escapeHtml(c.coupon_url)}</span>`;
+          return `
           <tr>
             <td class="mono-cell">#${escapeHtml(c.id)}</td>
             <td><strong>${escapeHtml(c.email)}</strong></td>
             <td class="mono-cell">${escapeHtml(c.voucher_id)}</td>
-            <td>${formatDate(c.claimed_at)}</td>
-            <td>
-              <a class="url-truncate mono-cell" href="${escapeHtml(c.coupon_url)}" target="_blank" rel="noopener noreferrer">
-                ${escapeHtml(c.coupon_url)}
-              </a>
-            </td>
+            <td>${escapeHtml(formatDate(c.claimed_at))}</td>
+            <td>${urlCell}</td>
             <td>
               <button type="button" class="btn btn-outline-danger btn-sm btn-row-reset" data-email="${escapeHtml(c.email)}">
                 Reset
               </button>
             </td>
           </tr>
-        `
-        )
+        `;
+        })
         .join("");
 
       tbody.querySelectorAll(".btn-row-reset").forEach((btn) => {
@@ -333,7 +350,7 @@
           <tr>
             <td><strong>${escapeHtml(a.email)}</strong></td>
             <td><span class="badge ${a.role === "admin" ? "badge-active" : "badge-reserved"}">${escapeHtml(a.role)}</span></td>
-            <td>${formatDate(a.added_at)}</td>
+            <td>${escapeHtml(formatDate(a.added_at))}</td>
             <td>
               <button type="button" class="btn btn-outline-danger btn-sm btn-remove-admin" data-email="${escapeHtml(a.email)}">
                 Remove
@@ -468,6 +485,9 @@
   }
 
   async function triggerAuthenticatedDownload(downloadUrl, filename) {
+    if (!String(downloadUrl || "").startsWith("/api/v1/exports/download?")) {
+      throw new Error("Invalid export download path.");
+    }
     const response = await fetch(downloadUrl, {
       headers: { Authorization: `Bearer ${getAuthToken()}` }
     });
@@ -770,8 +790,27 @@
           sample_coupon_url: document.getElementById("receipt-sample-url").value.trim()
         })
       });
-      outputEl.innerHTML = res.rendered_html || "";
-      rawEl.textContent = res.rendered_html || "";
+      const renderedHtml = res.rendered_html || "";
+      const previewFrame = document.createElement("iframe");
+      previewFrame.setAttribute("sandbox", "");
+      previewFrame.setAttribute("title", "Rendered receipt preview");
+      previewFrame.style.width = "100%";
+      previewFrame.style.minHeight = "200px";
+      previewFrame.style.border = "0";
+      previewFrame.style.background = "#ffffff";
+      previewFrame.style.borderRadius = "8px";
+      previewFrame.srcdoc =
+        "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><style>" +
+        "body{font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;margin:16px;color:#1e293b;line-height:1.5;}" +
+        ".receipt{border:1px solid #e2e8f0;border-radius:8px;padding:16px;}" +
+        ".receipt h3{margin:0 0 10px;color:#1a73e8;}" +
+        ".receipt p{margin:4px 0;font-size:14px;}" +
+        "a{color:#1a73e8;}" +
+        "</style></head><body>" +
+        renderedHtml +
+        "</body></html>";
+      outputEl.replaceChildren(previewFrame);
+      rawEl.textContent = renderedHtml;
       rawEl.style.display = "block";
       showToast("Receipt preview rendered.", "success");
     } catch (err) {

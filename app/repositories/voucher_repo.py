@@ -3,7 +3,17 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timezone
 
+from app.core.exceptions import BadRequestError
 from app.db.database import atomic_transaction, commit_if_needed
+
+_ALLOWED_SORT_COLUMNS: dict[str, str] = {
+    "id": "id",
+    "code": "code",
+    "status": "status",
+    "assigned_to": "assigned_to",
+    "assigned_at": "assigned_at",
+    "created_at": "created_at",
+}
 
 
 def upsert_vouchers(
@@ -143,20 +153,31 @@ def search_vouchers(
     sort_by: str = "id",
 ) -> list[dict]:
     """Query vouchers in a campaign with optional text search, status filter, and sort."""
-    conditions = [f"campaign_id = {int(campaign_id)}"]
-    if status:
-        conditions.append(f"status = '{status}'")
-    if query:
-        conditions.append(
-            f"(code LIKE '%{query}%' OR coupon_url LIKE '%{query}%' "
-            f"OR COALESCE(assigned_to, '') LIKE '%{query}%')"
+    sort_key = (sort_by or "id").strip().lower()
+    order_column = _ALLOWED_SORT_COLUMNS.get(sort_key)
+    if order_column is None:
+        raise BadRequestError(
+            f"Unsupported sort column: '{sort_by}'.",
+            code="invalid_sort_by",
         )
 
-    order_column = sort_by or "id"
+    conditions = ["campaign_id = ?"]
+    params: list[object] = [int(campaign_id)]
+
+    if status:
+        conditions.append("status = ?")
+        params.append(status.strip().lower())
+    if query:
+        pattern = f"%{query}%"
+        conditions.append(
+            "(code LIKE ? OR coupon_url LIKE ? OR COALESCE(assigned_to, '') LIKE ?)"
+        )
+        params.extend([pattern, pattern, pattern])
+
     sql = (
         "SELECT id, campaign_id, code, coupon_url, status, assigned_to, assigned_at, created_at "
         f"FROM vouchers WHERE {' AND '.join(conditions)} "
         f"ORDER BY {order_column} ASC"
     )
-    rows = conn.execute(sql).fetchall()
+    rows = conn.execute(sql, tuple(params)).fetchall()
     return [dict(row) for row in rows]

@@ -68,15 +68,35 @@ def get_current_user(
     return _hydrate_user_profile(conn, user)
 
 
+def require_verified_user(user: UserProfile = Depends(get_current_user)) -> UserProfile:
+    """Ensure the authenticated user has verified their email address."""
+    if not user.email_verified:
+        raise ForbiddenError(
+            "Email address must be verified.",
+            code="email_not_verified",
+        )
+    return user
+
+
 def require_admin(user: UserProfile = Depends(get_current_user)) -> UserProfile:
-    """Ensure the authenticated user holds full organizer admin privileges."""
+    """Ensure the authenticated user has a verified email and admin privileges."""
+    if not user.email_verified:
+        raise ForbiddenError(
+            "Email address must be verified.",
+            code="email_not_verified",
+        )
     if user.role != "admin":
         raise ForbiddenError("Administrator privileges required.", code="admin_required")
     return user
 
 
 def require_screen_admin(user: UserProfile = Depends(get_current_user)) -> UserProfile:
-    """Ensure the authenticated user is authorized to operate the stage screen."""
+    """Ensure the authenticated user has a verified email and stage screen privileges."""
+    if not user.email_verified:
+        raise ForbiddenError(
+            "Email address must be verified.",
+            code="email_not_verified",
+        )
     if not user.is_screen_admin:
         raise ForbiddenError("Screen operator privileges required.", code="screen_admin_required")
     return user

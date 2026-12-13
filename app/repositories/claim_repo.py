@@ -90,15 +90,17 @@ def search_claims(
     email_filter: str = "",
 ) -> list[dict]:
     """List campaign claims with optional attendee email substring filtering."""
+    params: list[object] = [int(campaign_id)]
     sql = (
         "SELECT c.id, c.campaign_id, camp.slug AS campaign_slug, "
         "c.voucher_id, c.email, c.coupon_url, c.claimed_at "
         "FROM claims c "
         "JOIN campaigns camp ON camp.id = c.campaign_id "
-        f"WHERE c.campaign_id = {int(campaign_id)}"
+        "WHERE c.campaign_id = ?"
     )
     if email_filter:
-        sql += f" AND c.email LIKE '%{email_filter}%'"
+        sql += " AND c.email LIKE ?"
+        params.append(f"%{email_filter}%")
     sql += " ORDER BY c.id DESC"
-    rows = conn.execute(sql).fetchall()
+    rows = conn.execute(sql, tuple(params)).fetchall()
     return [dict(row) for row in rows]

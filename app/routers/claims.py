@@ -4,8 +4,9 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, Query
 
-from app.core.auth import get_current_user, get_db_conn
+from app.core.auth import get_current_user, get_db_conn, require_verified_user
 from app.core.config import get_settings
+from app.core.exceptions import ForbiddenError
 from app.schemas.auth import UserProfile
 from app.schemas.claim import ClaimDetail, ClaimRequest, ClaimResponse
 from app.services import claim_service
@@ -35,7 +36,10 @@ def get_my_claim(
 @router.get("/{claim_id}", response_model=ClaimDetail)
 def get_claim(
     claim_id: int,
-    _: UserProfile = Depends(get_current_user),
+    user: UserProfile = Depends(require_verified_user),
     conn: sqlite3.Connection = Depends(get_db_conn),
 ) -> ClaimDetail:
-    return claim_service.get_claim_by_id(conn, claim_id)
+    claim = claim_service.get_claim_by_id(conn, claim_id)
+    if claim.email.lower() != user.email.lower() and user.role != "admin":
+        raise ForbiddenError("You do not have permission to view this claim.")
+    return claim

@@ -73,8 +73,8 @@
         <div class="admin-topbar-controls">
           <select class="admin-campaign-select" id="campaign-select" aria-label="Select campaign"></select>
           <button type="button" class="btn btn-primary btn-sm" id="btn-open-new-campaign">+ New Campaign</button>
-          <a href="/screen/{{ default_slug }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="margin-top: 0;" id="link-stage-screen">Stage Screen</a>
-          <a href="/c/{{ default_slug }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="margin-top: 0;" id="link-attendee-page">Attendee View</a>
+          <a href="/screen/{{ default_slug | urlencode }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="margin-top: 0;" id="link-stage-screen">Stage Screen</a>
+          <a href="/c/{{ default_slug | urlencode }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="margin-top: 0;" id="link-attendee-page">Attendee View</a>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-all">Refresh</button>
           <span class="admin-user-pill" id="admin-current-email"></span>
           <button type="button" class="btn btn-secondary btn-sm" style="margin-top: 0;" id="btn-console-logout">Sign Out</button>

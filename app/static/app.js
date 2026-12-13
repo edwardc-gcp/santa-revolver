@@ -56,6 +56,32 @@
     }
   }
 
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/`/g, "&#96;");
+  }
+
+  function sanitizeUrl(rawUrl, fallback = "") {
+    const trimmed = String(rawUrl == null ? "" : rawUrl).trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+      return fallback;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.href;
+      }
+    } catch (_) {
+      return fallback;
+    }
+    return fallback;
+  }
+
   function extractErrorMessage(data, fallback) {
     if (!data) return fallback;
     if (typeof data.detail === "string" && data.detail) return data.detail;
@@ -95,7 +121,7 @@
     if (brandEmojiEl) brandEmojiEl.textContent = campaign.logo_emoji || "🎁";
     if (brandTitleEl) brandTitleEl.textContent = campaign.name || "Voucher Redemption";
     if (brandSubtitleEl) {
-      brandSubtitleEl.innerHTML = campaign.subtitle || "";
+      brandSubtitleEl.textContent = campaign.subtitle || "";
     }
     if (footerTextEl) footerTextEl.textContent = campaign.footer_text || "";
     if (footerScreenLinkEl) footerScreenLinkEl.href = `/screen/${encodeURIComponent(campaign.slug)}`;
@@ -159,7 +185,7 @@
     cardBody.innerHTML = `
       <div class="state-view text-center">
         <div class="spinner"></div>
-        <p class="loading-text">${message}</p>
+        <p class="loading-text">${escapeHtml(message)}</p>
       </div>
     `;
   }
@@ -168,14 +194,15 @@
     stopScannerIfRunning();
     const isRegister = mode === "register";
     const domain = campaign.allowed_email_domain || "";
+    const safeDomain = escapeHtml(domain);
     const domainHint = domain
-      ? `Use your <strong>@${domain}</strong> account to verify and claim your voucher.`
+      ? `Use your <strong>@${safeDomain}</strong> account to verify and claim your voucher.`
       : "Sign in or create an account to verify on-site and claim your voucher.";
     const tokenNotice = incomingToken
       ? `<div class="notice-banner notice-info">On-site QR verification token detected. Sign in below to claim automatically.</div>`
       : "";
     const errBanner = errorMessage
-      ? `<div class="notice-banner notice-error" id="auth-error">${errorMessage}</div>`
+      ? `<div class="notice-banner notice-error" id="auth-error">${escapeHtml(errorMessage)}</div>`
       : "";
 
     cardBody.innerHTML = `
@@ -207,7 +234,7 @@
           }
           <div class="form-field">
             <label class="form-label" for="auth-email">Email Address</label>
-            <input class="form-input" type="email" id="auth-email" required placeholder="${domain ? `you@${domain}` : "you@example.com"}" autocomplete="email">
+            <input class="form-input" type="email" id="auth-email" required placeholder="${domain ? `you@${safeDomain}` : "you@example.com"}" autocomplete="email">
           </div>
           <div class="form-field">
             <label class="form-label" for="auth-password">Password</label>
@@ -265,10 +292,10 @@
         <div class="status-icon error-badge">⚠️</div>
         <h2>Account Domain Not Eligible</h2>
         <div class="user-banner">
-          <span>Signed in: ${email}</span>
+          <span>Signed in: ${escapeHtml(email)}</span>
         </div>
         <p class="sub-text">
-          This campaign requires an <strong>@${requiredDomain}</strong> email address for verification and voucher redemption.
+          This campaign requires an <strong>@${escapeHtml(requiredDomain)}</strong> email address for verification and voucher redemption.
         </p>
         <button type="button" class="btn btn-primary" id="btn-switch-account">Switch Account</button>
       </div>
@@ -287,10 +314,10 @@
     cardBody.innerHTML = `
       <div class="state-view text-center">
         <div class="user-banner">
-          <span>${email}</span>
+          <span>${escapeHtml(email)}</span>
         </div>
         <h2>Scan Live Stage QR Code</h2>
-        <p class="sub-text">${promptText}</p>
+        <p class="sub-text">${escapeHtml(promptText)}</p>
 
         <div class="scanner-container" id="scanner-wrapper" style="display: none;">
           <div id="reader"></div>
@@ -407,23 +434,25 @@
   function renderAlreadyRedeemed(email, claimedAt, couponUrl, isFreshClaim = false) {
     stopScannerIfRunning();
     const formattedDate = formatDateTime(claimedAt);
+    const safeCouponUrl = sanitizeUrl(couponUrl, "");
     const heading = isFreshClaim ? "Voucher Claimed!" : "Already Claimed";
     const copy = isFreshClaim
-      ? `Your exclusive voucher was reserved at <strong>${formattedDate}</strong>. Tap below to redeem it now.`
-      : `You already claimed your voucher on <strong>${formattedDate}</strong>. You can revisit your redemption link anytime below.`;
+      ? `Your exclusive voucher was reserved at <strong>${escapeHtml(formattedDate)}</strong>. Tap below to redeem it now.`
+      : `You already claimed your voucher on <strong>${escapeHtml(formattedDate)}</strong>. You can revisit your redemption link anytime below.`;
+    const linkAction = safeCouponUrl
+      ? `<a href="${escapeHtml(safeCouponUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" id="btn-open-voucher">Open My Voucher Link</a>`
+      : `<div class="notice-banner notice-warning">Voucher link format requires manual verification by an organizer.</div>`;
 
     cardBody.innerHTML = `
       <div class="state-view text-center">
         <div class="status-icon success-badge">🎉</div>
         <h2>${heading}</h2>
         <div class="user-banner">
-          <span>${email}</span>
+          <span>${escapeHtml(email)}</span>
         </div>
         <p class="sub-text" style="margin-bottom: 1rem;">${copy}</p>
-        <div class="voucher-link-box" id="voucher-url-text">${couponUrl}</div>
-        <a href="${couponUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" id="btn-open-voucher">
-          Open My Voucher Link
-        </a>
+        <div class="voucher-link-box" id="voucher-url-text">${escapeHtml(safeCouponUrl || couponUrl)}</div>
+        ${linkAction}
         <button type="button" class="btn btn-secondary" id="btn-copy-voucher">Copy Voucher Link</button>
         <button type="button" class="btn btn-secondary" id="btn-logout">Sign Out</button>
       </div>
@@ -432,7 +461,7 @@
     document.getElementById("btn-copy-voucher").addEventListener("click", async () => {
       const btn = document.getElementById("btn-copy-voucher");
       try {
-        await navigator.clipboard.writeText(couponUrl);
+        await navigator.clipboard.writeText(safeCouponUrl || String(couponUrl || ""));
         btn.textContent = "Copied!";
         setTimeout(() => {
           btn.textContent = "Copy Voucher Link";
@@ -446,18 +475,18 @@
 
   function renderExhausted(email) {
     stopScannerIfRunning();
-    const officialUrl = campaign.official_url || "https://cloud.google.com";
+    const safeOfficialUrl = sanitizeUrl(campaign.official_url, "https://cloud.google.com");
     cardBody.innerHTML = `
       <div class="state-view text-center">
         <div class="status-icon warning-badge">🎉</div>
         <h2>All Vouchers Claimed</h2>
         <div class="user-banner">
-          <span>${email}</span>
+          <span>${escapeHtml(email)}</span>
         </div>
         <p class="sub-text">
           Thank you for joining the session! All currently released vouchers for this campaign have been claimed. Stay tuned for announcements from the stage.
         </p>
-        <a href="${officialUrl}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+        <a href="${escapeHtml(safeOfficialUrl)}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
           Visit Event Page
         </a>
         <button type="button" class="btn btn-secondary" id="btn-logout">Sign Out</button>
@@ -473,7 +502,7 @@
       <div class="state-view text-center">
         <div class="status-icon error-badge">⚠️</div>
         <h2>Verification Failed</h2>
-        <p class="sub-text">${message}</p>
+        <p class="sub-text">${escapeHtml(message)}</p>
         ${
           canRetryScan && currentUser
             ? `<button type="button" class="btn btn-primary" id="btn-retry-scan">Scan Again</button>`

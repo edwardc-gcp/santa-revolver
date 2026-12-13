@@ -147,7 +147,7 @@
     <footer class="screen-footer">
       <p class="screen-footer-text" id="screen-footer-text">{{ event_footer }}</p>
       <div class="screen-footer-links">
-        <a href="/c/{{ active_slug }}" id="screen-attendee-link">Attendee Claim Page</a>
+        <a href="/c/{{ active_slug | urlencode }}" id="screen-attendee-link">Attendee Claim Page</a>
         <a href="/admin">Admin Ops Console</a>
       </div>
     </footer>

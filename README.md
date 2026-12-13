@@ -176,6 +176,11 @@ gcloud run deploy santa-revolver \
 
 > **Note**: Because Santa Revolver uses a local SQLite database by default, keep `--max-instances 1` (or mount a persistent Cloud Storage FUSE / Filestore volume at `/app/data`) so all stage screens and attendee claims share one consistent voucher pool.
 
+## Branch Guide (`main` vs `hardened`)
+
+- **`hardened`**: Production-hardened deployment branch recommended for live conferences, workshops, and Google Cloud Run deployments. Includes defense-in-depth input validation, strict authorization checks, outbound webhook protections, sandboxed receipt template rendering, and an expanded security regression test suite (`tests/test_security_hardening.py`).
+- **`main`**: Initial v2 baseline release showcasing the core FastAPI + SQLite architecture, dynamic 30-second TOTP QR flow, and behavioral test suite.
+
 ## Use as a GitHub Template Repository
 
 This repository (`edwardc-gcp/santa-revolver`) is structured as a ready-to-clone GitHub Template:

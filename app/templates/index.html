@@ -38,7 +38,7 @@
     <footer class="footer">
       <p id="footer-text">{{ event_footer }}</p>
       <div class="footer-links">
-        <a href="/screen/{{ active_slug }}" id="footer-screen-link">Stage Screen</a>
+        <a href="/screen/{{ active_slug | urlencode }}" id="footer-screen-link">Stage Screen</a>
         <a href="/admin">Admin Console</a>
       </div>
     </footer>

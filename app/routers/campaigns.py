@@ -5,7 +5,6 @@ import sqlite3
 from fastapi import APIRouter, Depends, status
 
 from app.core.auth import (
-    get_current_user,
     get_db_conn,
     require_admin,
     require_screen_admin,
@@ -64,7 +63,7 @@ def get_campaign_stats(
 def release_reserved_pool(
     slug: str,
     req: ReleasePoolRequest,
-    _: UserProfile = Depends(get_current_user),
+    _: UserProfile = Depends(require_admin),
     conn: sqlite3.Connection = Depends(get_db_conn),
 ) -> ReleasePoolResponse:
     return campaign_service.release_reserved_pool(conn, slug, req.count)

@@ -32,6 +32,12 @@ def _to_claim_detail(row: dict, fallback_slug: str = "") -> ClaimDetail:
 def claim_voucher(
     conn: sqlite3.Connection, user: UserProfile, req: ClaimRequest
 ) -> ClaimResponse:
+    if not user.email_verified:
+        raise ForbiddenError(
+            "Email address must be verified before claiming a voucher.",
+            code="email_unverified",
+        )
+
     campaign = campaign_service.get_campaign_or_404(conn, req.campaign_slug)
     if campaign.get("status") != "active":
         raise BadRequestError(f"Campaign '{campaign['slug']}' is not currently active.")
