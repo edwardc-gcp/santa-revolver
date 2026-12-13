@@ -1,0 +1,158 @@
+{% set active_slug = campaign_slug | default('cloud-day-ai-pro', true) %}
+{% set event_name = campaign.name if campaign and campaign.name else 'Google AI Pro Trial Redeem' %}
+{% set event_emoji = campaign.logo_emoji if campaign and campaign.logo_emoji else '🎁' %}
+{% set event_subtitle = campaign.subtitle if campaign and campaign.subtitle else 'Point your phone camera at the QR code below to open the claim page with live on-site verification.' %}
+{% set event_footer = campaign.footer_text if campaign and campaign.footer_text else '© 2026 Santa Revolver | On-Site Dynamic Verification · One Claim Per Account' %}
+{% set step_secs = campaign.step_seconds if campaign and campaign.step_seconds else 30 %}
+{% set timeout_mins = campaign.screen_timeout_minutes if campaign and campaign.screen_timeout_minutes else 15 %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Live dynamic QR stage projection for Santa Revolver voucher distribution.">
+  <title>Stage Projection — {{ event_name }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="screen-body" data-campaign-slug="{{ active_slug }}">
+  <div class="screen-container">
+    <header class="screen-header">
+      <div class="screen-brand">
+        <span class="screen-logo" id="screen-logo">{{ event_emoji }}</span>
+        <h1 class="screen-title" id="screen-title">{{ event_name }}</h1>
+      </div>
+      <p class="screen-subtitle" id="screen-subtitle">{{ event_subtitle }}</p>
+    </header>
+
+    <main class="screen-main">
+      <!-- 1. Loading State -->
+      <div class="screen-card" id="screen-loading-card">
+        <div class="spinner"></div>
+        <p class="screen-desc" style="margin-bottom: 0;">Verifying stage operator authorization...</p>
+      </div>
+
+      <!-- 2. Organizer / Stage Operator Sign-In -->
+      <div class="screen-card" id="screen-login-card" style="display: none;">
+        <div class="status-icon">🔒</div>
+        <h2>Stage Operator Sign-In</h2>
+        <p class="screen-desc">
+          This projection screen requires an authorized organizer or stage operator account to generate live rotating QR codes.
+        </p>
+
+        <div class="screen-error-banner" id="screen-login-error" style="display: none;"></div>
+
+        <form class="screen-form" id="screen-login-form">
+          <div>
+            <label class="screen-label" for="screen-email">Operator Email</label>
+            <input class="screen-input" type="email" id="screen-email" required placeholder="stage@gmail.com" autocomplete="email">
+          </div>
+          <div>
+            <label class="screen-label" for="screen-password">Password</label>
+            <input class="screen-input" type="password" id="screen-password" required placeholder="Enter operator password" autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-screen-login">
+            Start Stage Projection
+          </button>
+        </form>
+
+        <div class="screen-demo-hint">
+          <strong>Demo Operators:</strong><br>
+          <code>stage@gmail.com</code> / <code>stage-demo-pass</code>
+          <button type="button" class="demo-fill-link" id="btn-fill-stage" style="color: #38bdf8;">Fill</button><br>
+          <code>organizer@gmail.com</code> / <code>organizer-demo-pass</code>
+          <button type="button" class="demo-fill-link" id="btn-fill-org" style="color: #38bdf8;">Fill</button>
+        </div>
+      </div>
+
+      <!-- 3. Unauthorized Account State -->
+      <div class="screen-card" id="screen-unauthorized-card" style="display: none;">
+        <div class="status-icon">🚫</div>
+        <h2 style="color: #f87171;">Stage Access Not Authorized</h2>
+        <p class="screen-desc">
+          Signed-in account:<br>
+          <strong id="unauthorized-email" style="color: #f1f5f9; font-size: 1.02rem;"></strong><br>
+          is not listed on the authorized stage operator whitelist.
+        </p>
+        <div style="display: flex; gap: 0.75rem; width: 100%;">
+          <button type="button" class="btn btn-primary" id="btn-switch-account" style="flex: 1;">
+            Switch Account
+          </button>
+          <button type="button" class="btn screen-btn-secondary" id="btn-unauthorized-logout" style="flex: 1;">
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. Inactivity Auto-Lock Screen -->
+      <div class="screen-card" id="screen-timeout-card" style="display: none;">
+        <div class="status-icon">⏱️</div>
+        <h2 style="color: #fbbf24;">Projection Paused (Auto-Lock)</h2>
+        <p class="screen-desc">
+          No operator activity detected for <strong id="timeout-minutes-display" style="color: #f1f5f9;">{{ timeout_mins }}</strong> minutes.<br>
+          Live QR rotation has been paused to prevent unattended projection misuse.
+        </p>
+        <button type="button" class="btn btn-primary" id="btn-resume-projection">
+          Resume Projection
+        </button>
+      </div>
+
+      <!-- 5. Active Dynamic QR Projection -->
+      <div class="screen-card" id="screen-active-card" style="display: none;">
+        <div class="screen-operator-bar">
+          <span class="screen-operator-meta">
+            <span>Operator:</span>
+            <strong id="admin-user-display"></strong>
+          </span>
+          <div class="screen-operator-actions">
+            <button type="button" class="screen-btn-subtle" id="btn-lock-screen" title="Pause projection">
+              Lock
+            </button>
+            <a href="/admin" class="screen-btn-subtle">Admin</a>
+            <button type="button" class="screen-btn-subtle" id="btn-admin-logout">
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        <div class="qr-wrapper">
+          <div id="qrcode" class="qr-canvas-box"></div>
+        </div>
+
+        <div class="timer-section">
+          <div class="timer-bar-container">
+            <div class="timer-bar-fill" id="timer-bar"></div>
+          </div>
+          <div class="timer-info">
+            <span class="timer-badge">
+              <span class="pulse-dot"></span>
+              Refreshes every <strong id="step-time">{{ step_secs }}</strong>s
+            </span>
+            <span class="timer-seconds" id="timer-seconds">{{ step_secs }}s remaining</span>
+          </div>
+        </div>
+
+        <div class="passcode-box">
+          <span class="passcode-label">6-Digit Backup Passcode</span>
+          <div class="passcode-code" id="passcode-display">------</div>
+        </div>
+
+        <div class="screen-window-meta" id="screen-window-meta"></div>
+      </div>
+    </main>
+
+    <footer class="screen-footer">
+      <p class="screen-footer-text" id="screen-footer-text">{{ event_footer }}</p>
+      <div class="screen-footer-links">
+        <a href="/c/{{ active_slug }}" id="screen-attendee-link">Attendee Claim Page</a>
+        <a href="/admin">Admin Ops Console</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/screen.js"></script>
+</body>
+</html>

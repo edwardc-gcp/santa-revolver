@@ -1,0 +1,49 @@
+{% set active_slug = campaign_slug | default('cloud-day-ai-pro', true) %}
+{% set event_name = campaign.name if campaign and campaign.name else 'Google AI Pro Trial Redeem' %}
+{% set event_emoji = campaign.logo_emoji if campaign and campaign.logo_emoji else '🎁' %}
+{% set event_subtitle = campaign.subtitle if campaign and campaign.subtitle else 'Scan the live on-site QR code with your phone to claim your exclusive voucher.' %}
+{% set event_footer = campaign.footer_text if campaign and campaign.footer_text else '© 2026 Santa Revolver | On-Site Dynamic Verification · One Claim Per Account' %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="On-site dynamic voucher redemption powered by Santa Revolver.">
+  <title>Voucher Redemption — {{ event_name }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body data-campaign-slug="{{ active_slug }}">
+  <div class="app-container">
+    <header class="header">
+      <div class="brand-emoji" id="brand-emoji">{{ event_emoji }}</div>
+      <h1 class="brand-title" id="brand-title">{{ event_name }}</h1>
+      <p class="brand-subtitle" id="brand-subtitle">{{ event_subtitle }}</p>
+    </header>
+
+    <main class="main-content">
+      <div class="card" id="main-card">
+        <div id="card-body">
+          <div class="state-view text-center" id="state-loading">
+            <div class="spinner"></div>
+            <p class="loading-text">Initializing verification session...</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p id="footer-text">{{ event_footer }}</p>
+      <div class="footer-links">
+        <a href="/screen/{{ active_slug }}" id="footer-screen-link">Stage Screen</a>
+        <a href="/admin">Admin Console</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
